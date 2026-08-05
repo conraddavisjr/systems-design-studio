@@ -1,0 +1,58 @@
+/* Canvas interaction overrides kept separate from the base visual system. */
+.canvas,
+.node-card {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.canvas {
+  -webkit-touch-callout: none;
+}
+
+/* Stages are narrower, so the next architecture decision is closer at hand. */
+.canvas svg {
+  width: 11000px;
+}
+
+main {
+  height: calc(100vh - 78px);
+  display: flex;
+  flex-direction: column;
+}
+
+.canvas-toolbar {
+  position: relative;
+}
+
+.chrome-toggle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.chrome-toggle:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+body.chrome-collapsed .topbar,
+body.chrome-collapsed .hero {
+  display: none;
+}
+
+body.chrome-collapsed main {
+  height: 100vh;
+}
+
+body.chrome-collapsed .canvas-shell {
+  height: 100%;
+}
