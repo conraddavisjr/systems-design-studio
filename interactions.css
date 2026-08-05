@@ -11,7 +11,7 @@
 
 /* Stages are narrower, so the next architecture decision is closer at hand. */
 .canvas svg {
-  width: 11000px;
+  width: 9200px;
 }
 
 main {

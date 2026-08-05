@@ -1,17 +1,188 @@
-let svg,zoom=1,zoomTarget=1,zoomFrame=null,zoomAnchor=null,pan={x:0,y:0},drag=null;const STAGE_WIDTH=1340,STAGE_GAP=48;
-function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function icon(type,x,y){const symbol={user:'●',person:'◉',database:'▦',cluster:'▦',shard:'▤',queue:'≋',warning:'!',prompt:'“',target:'✓',metric:'∿',service:'◆',note:'•'}[type]||'◆';return `<circle cx="${x+22}" cy="${y+22}" r="15" fill="${type==='warning'?'#f8e5d5':type==='database'||type==='cluster'||type==='shard'?'#e3ebf8':'#dcefeb'}"/><text x="${x+22}" y="${y+28}" text-anchor="middle" font-size="16" font-weight="700" fill="#16796f">${symbol}</text>`}
-function wrapText(text,x,y,max,cls='node-copy'){const words=String(text).split(' '),out=[];let line='',lineY=y;words.forEach(w=>{const next=line?line+' '+w:w;if(next.length>Math.floor(max/6.3)){out.push(`<text class="${cls}" x="${x}" y="${lineY}">${esc(line)}</text>`);line=w;lineY+=17}else line=next});if(line)out.push(`<text class="${cls}" x="${x}" y="${lineY}">${esc(line)}</text>`);return out}
-function stageOffset(i){return i*(STAGE_WIDTH+STAGE_GAP)}
-function renderScenario(s,stageIndex,mode){svg=document.getElementById('diagram');const parts=[`<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#75847c"/></marker></defs>`];parts.push(`<rect x="0" y="0" width="${s.stages.length*(STAGE_WIDTH+STAGE_GAP)}" height="930" fill="transparent"/>`);s.stages.forEach((stage,i)=>{const ox=stageOffset(i),nodes=Object.fromEntries(stage.nodes.map(n=>[n.id,n]));const focused=i===stageIndex;parts.push(`<g class="stage-frame ${focused?'focused':''}" data-stage-frame="${i}"><rect x="${ox+22}" y="20" width="${STAGE_WIDTH-22}" height="850" rx="24" fill="${focused?'#ffffffaa':'#faf9f488'}" stroke="${focused?'#16796f':'#d7ddd5'}" stroke-width="${focused?'2.5':'1'}"/><text x="${ox+55}" y="55" class="diagram-label">${String(i+1).padStart(2,'0')} · ${esc(stage.eyebrow.replace(/^\d+\s·\s*/,''))}</text><text x="${ox+55}" y="92" class="diagram-title">${esc(stage.title)}</text>`);(stage.clusters||[]).forEach(c=>parts.push(`<rect class="cluster" x="${ox+c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="18"/><text class="diagram-label" x="${ox+c.x+16}" y="${c.y+25}">${esc(c.label)}</text>`));(stage.edges||[]).forEach(([a,b])=>{const n=nodes[a],m=nodes[b];if(!n||!m)return;const x1=ox+n.x+n.w,y1=n.y+n.h/2,x2=ox+m.x,y2=m.y+m.h/2;parts.push(`<path class="edge" d="M${x1} ${y1} C${x1+70} ${y1},${x2-70} ${y2},${x2} ${y2}"/>`)});stage.nodes.forEach(n=>{const p=getProgress(s.id,i),placed=p.placed||[],isBuild=mode==='build'&&focused,valid=isBuild&&placed.includes(n.id),cls=isBuild?'build-slot '+(valid?'good':''):'';parts.push(`<g class="node-card ${cls}" data-node="${n.id}" data-stage="${i}" transform="translate(${ox+n.x},${n.y})"><rect width="${n.w}" height="${n.h}" rx="13"/>${icon(n.type,0,0)}<text class="node-mini" x="48" y="18">${esc(n.type)}</text><text class="node-head" x="18" y="57">${esc(n.title)}</text>${wrapText(n.copy,18,79,n.w-32).join('')}</g>`)});parts.push(`<g class="callout" transform="translate(${ox+55},650)"><rect width="${STAGE_WIDTH-110}" height="112" rx="14"/><text class="diagram-label" x="20" y="25">INTERVIEW CHECKPOINT</text>${wrapText(stage.trade,20,53,STAGE_WIDTH-150,'callout-copy').join('')}</g></g>`)});for(let i=0;i<s.stages.length-1;i++){const x=stageOffset(i)+STAGE_WIDTH-10;parts.push(`<path class="edge" d="M${x} 895 C${x+35} 895,${x+35} 895,${x+STAGE_GAP+25} 895"/><text class="diagram-label" x="${x+10}" y="885">next decision →</text>`)}if(mode==='build')parts.push(`<text x="55" y="915" class="diagram-label">BUILD MODE · SELECT COMPONENTS IN THE ACTIVE STAGE</text>`);svg.innerHTML=parts.join('');svg.style.transform=`translate(${pan.x}px,${pan.y}px) scale(${zoom})`}
-function applyZoom(){svg.style.transform=`translate(${pan.x}px,${pan.y}px) scale(${zoom})`;document.getElementById('zoomValue').textContent=Math.round(zoom*100)+'%'}
-function animateZoom(){zoom+=(zoomTarget-zoom)*.16;if(zoomAnchor){pan={x:zoomAnchor.x+canvas.scrollLeft-zoomAnchor.diagramX*zoom,y:zoomAnchor.y+canvas.scrollTop-zoomAnchor.diagramY*zoom}}if(Math.abs(zoomTarget-zoom)<.001){zoom=zoomTarget;if(zoomAnchor){pan={x:zoomAnchor.x+canvas.scrollLeft-zoomAnchor.diagramX*zoom,y:zoomAnchor.y+canvas.scrollTop-zoomAnchor.diagramY*zoom}}zoomFrame=null;zoomAnchor=null}else zoomFrame=requestAnimationFrame(animateZoom);applyZoom()}
-function zoomDiagram(amount,point){const rect=canvas.getBoundingClientRect(),x=point?point.clientX-rect.left:canvas.clientWidth/2,y=point?point.clientY-rect.top:canvas.clientHeight/2;zoomAnchor={x,y,diagramX:(x+canvas.scrollLeft-pan.x)/zoom,diagramY:(y+canvas.scrollTop-pan.y)/zoom};zoomTarget=Math.max(.32,Math.min(1.5,zoomTarget*amount));if(!zoomFrame)zoomFrame=requestAnimationFrame(animateZoom)}
-function fitDiagram(){const s=currentScenario();zoomAnchor=null;zoomTarget=Math.min(.95,Math.max(.32,(canvas.clientWidth-30)/(s.stages.length*(STAGE_WIDTH+STAGE_GAP))));pan={x:15,y:0};if(!zoomFrame)zoomFrame=requestAnimationFrame(animateZoom);else applyZoom()}
-const canvas=document.getElementById('canvas');
-canvas.addEventListener('pointerdown',e=>{e.preventDefault();const node=e.target.closest?.('.node-card');drag={x:e.clientX-pan.x,y:e.clientY-pan.y,startX:e.clientX,startY:e.clientY,moved:false,nodeId:node?.dataset.node,stageIndex:node?Number(node.dataset.stage):null};canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)drag.moved=true;if(!drag.moved)return;pan={x:e.clientX-drag.x,y:e.clientY-drag.y};applyZoom()});
-canvas.addEventListener('pointerup',e=>{if(!drag)return;const intent=drag;drag=null;if(!intent.moved&&intent.nodeId){const s=currentScenario();openNode(s.stages[intent.stageIndex],intent.nodeId,state.mode,intent.stageIndex)}});
-canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('wheel',e=>{e.preventDefault();const factor=Math.exp(-Math.max(-70,Math.min(70,e.deltaY))*0.0018);zoomDiagram(factor,e)},{passive:false});
-function openNode(stage,id,mode,stageIndex){const n=stage.nodes.find(x=>x.id===id);if(!n)return;const s=currentScenario(),progress=getProgress(s.id,stageIndex);document.getElementById('drawerBody').innerHTML=`<span class="eyebrow">${esc(n.type)} · stage ${stageIndex+1}</span><h2>${esc(n.title)}</h2><p>${esc(n.copy)}</p>${mode==='build'&&stageIndex===state.stage?`<button class="button primary" id="placeButton">${(progress.placed||[]).includes(id)?'Placed ✓':'Place this component'}</button>`:''}<h3>Why it matters</h3><p>${esc(stage.trade)}</p><h3>Ask yourself</h3><div class="trade">What requirement, failure mode, or user-visible behavior justifies this node?</div>`;document.getElementById('drawer').classList.add('open');if(mode==='build'&&stageIndex===state.stage)document.getElementById('placeButton').onclick=()=>{const next=new Set(progress.placed||[]);next.add(id);setProgress(s.id,stageIndex,{...progress,placed:[...next]});render();openNode(stage,id,mode,stageIndex)}}
-function closeDrawer(){document.getElementById('drawer').classList.remove('open')}
+let svg, zoom = 1, pan = { x: 0, y: 0 }, drag = null;
+const STAGE_WIDTH = 1100;
+const STAGE_GAP = 32;
+const NODE_X_SCALE = 0.76;
+
+function esc(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+}
+
+function icon(type, x, y) {
+  const symbol = { user: "●", person: "◉", database: "▦", cluster: "▦", shard: "▤", queue: "≋", warning: "!", prompt: "“", target: "✓", metric: "∿", service: "◆", note: "•" }[type] || "◆";
+  const fill = type === "warning" ? "#f8e5d5" : ["database", "cluster", "shard"].includes(type) ? "#e3ebf8" : "#dcefeb";
+  return `<circle cx="${x + 22}" cy="${y + 22}" r="15" fill="${fill}"/><text x="${x + 22}" y="${y + 28}" text-anchor="middle" font-size="16" font-weight="700" fill="#16796f">${symbol}</text>`;
+}
+
+function splitLines(text, maxChars) {
+  const lines = [];
+  let line = "";
+  String(text).split(" ").forEach((word) => {
+    const next = line ? `${line} ${word}` : word;
+    if (next.length > maxChars && line) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  });
+  if (line) lines.push(line);
+  return lines;
+}
+
+function renderLines(lines, x, y, cls, lineHeight) {
+  return lines.map((line, index) => `<text class="${cls}" x="${x}" y="${y + index * lineHeight}">${esc(line)}</text>`).join("");
+}
+
+function measureNode(node, offsetX) {
+  let width = Math.max(120, Math.min(220, Math.round(node.w * 0.65)));
+  let titleLines;
+  let copyLines;
+  let height;
+
+  do {
+    titleLines = splitLines(node.title, Math.max(13, Math.floor((width - 36) / 7.2)));
+    copyLines = splitLines(node.copy, Math.max(16, Math.floor((width - 36) / 6.3)));
+    height = Math.max(82, 60 + titleLines.length * 16 + copyLines.length * 16);
+    if (height > 180 && width < 300) width += 20;
+    else break;
+  } while (true);
+
+  return {
+    ...node,
+    x: offsetX + node.x * NODE_X_SCALE,
+    y: node.y * 0.84,
+    w: width,
+    h: Math.min(180, height),
+    titleLines,
+    copyLines,
+  };
+}
+
+function stageOffset(index) {
+  return index * (STAGE_WIDTH + STAGE_GAP);
+}
+
+function renderScenario(scenario, activeStage, mode) {
+  svg = document.getElementById("diagram");
+  const parts = [
+    '<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#75847c"/></marker></defs>',
+    `<rect x="0" y="0" width="${scenario.stages.length * (STAGE_WIDTH + STAGE_GAP)}" height="930" fill="transparent"/>`,
+  ];
+
+  scenario.stages.forEach((stage, index) => {
+    const offsetX = stageOffset(index);
+    const boxes = Object.fromEntries(stage.nodes.map((node) => [node.id, measureNode(node, offsetX)]));
+    const focused = index === activeStage;
+
+    parts.push(`<g class="stage-frame ${focused ? "focused" : ""}" data-stage-frame="${index}"><rect x="${offsetX + 22}" y="20" width="${STAGE_WIDTH - 22}" height="850" rx="24" fill="${focused ? "#ffffffaa" : "#faf9f488"}" stroke="${focused ? "#16796f" : "#d7ddd5"}" stroke-width="${focused ? "2.5" : "1"}"/><text x="${offsetX + 55}" y="55" class="diagram-label">${String(index + 1).padStart(2, "0")} · ${esc(stage.eyebrow.replace(/^\d+\s·\s*/, ""))}</text><text x="${offsetX + 55}" y="92" class="diagram-title">${esc(stage.title)}</text>`);
+
+    (stage.clusters || []).forEach((cluster) => {
+      parts.push(`<rect class="cluster" x="${offsetX + cluster.x * NODE_X_SCALE}" y="${cluster.y * 0.84}" width="${cluster.w * 0.74}" height="${cluster.h * 0.84}" rx="18"/><text class="diagram-label" x="${offsetX + cluster.x * NODE_X_SCALE + 16}" y="${cluster.y * 0.84 + 25}">${esc(cluster.label)}</text>`);
+    });
+
+    (stage.edges || []).forEach(([from, to]) => {
+      const source = boxes[from];
+      const destination = boxes[to];
+      if (!source || !destination) return;
+      const x1 = source.x + source.w;
+      const y1 = source.y + source.h / 2;
+      const x2 = destination.x;
+      const y2 = destination.y + destination.h / 2;
+      parts.push(`<path class="edge" d="M${x1} ${y1} C${x1 + 52} ${y1},${x2 - 52} ${y2},${x2} ${y2}"/>`);
+    });
+
+    Object.values(boxes).forEach((box) => {
+      const progress = getProgress(scenario.id, index);
+      const inBuildMode = mode === "build" && focused;
+      const placed = (progress.placed || []).includes(box.id);
+      const classes = inBuildMode ? `build-slot ${placed ? "good" : ""}` : "";
+      const titleY = 57;
+      const copyY = titleY + box.titleLines.length * 16 + 5;
+      parts.push(`<g class="node-card ${classes}" data-node="${box.id}" data-stage="${index}" transform="translate(${box.x},${box.y})"><rect width="${box.w}" height="${box.h}" rx="13"/>${icon(box.type, 0, 0)}<text class="node-mini" x="48" y="18">${esc(box.type)}</text>${renderLines(box.titleLines, 18, titleY, "node-head", 16)}${renderLines(box.copyLines, 18, copyY, "node-copy", 16)}</g>`);
+    });
+
+    const calloutWidth = STAGE_WIDTH - 110;
+    const calloutLines = splitLines(stage.trade, Math.floor((calloutWidth - 40) / 6.3));
+    parts.push(`<g class="callout" transform="translate(${offsetX + 55},650)"><rect width="${calloutWidth}" height="112" rx="14"/><text class="diagram-label" x="20" y="25">INTERVIEW CHECKPOINT</text>${renderLines(calloutLines, 20, 53, "callout-copy", 17)}</g></g>`);
+  });
+
+  for (let index = 0; index < scenario.stages.length - 1; index += 1) {
+    const x = stageOffset(index) + STAGE_WIDTH - 10;
+    parts.push(`<path class="edge" d="M${x} 895 C${x + 18} 895,${x + 18} 895,${x + STAGE_GAP + 25} 895"/><text class="diagram-label" x="${x + 4}" y="885">next →</text>`);
+  }
+
+  if (mode === "build") parts.push('<text x="55" y="915" class="diagram-label">BUILD MODE · SELECT COMPONENTS IN THE ACTIVE STAGE</text>');
+  svg.innerHTML = parts.join("");
+  applyZoom();
+}
+
+function applyZoom() {
+  svg.style.transform = `translate(${pan.x}px,${pan.y}px) scale(${zoom})`;
+  document.getElementById("zoomValue").textContent = `${Math.round(zoom * 100)}%`;
+}
+
+function zoomDiagram(amount, point) {
+  const rect = canvas.getBoundingClientRect();
+  const x = point ? point.clientX - rect.left : canvas.clientWidth / 2;
+  const y = point ? point.clientY - rect.top : canvas.clientHeight / 2;
+  const diagramX = (x + canvas.scrollLeft - pan.x) / zoom;
+  const diagramY = (y + canvas.scrollTop - pan.y) / zoom;
+  zoom = Math.max(0.32, Math.min(1.5, zoom * amount));
+  pan = { x: x + canvas.scrollLeft - diagramX * zoom, y: y + canvas.scrollTop - diagramY * zoom };
+  applyZoom();
+}
+
+function fitDiagram() {
+  const scenario = currentScenario();
+  zoom = Math.min(0.95, Math.max(0.32, (canvas.clientWidth - 30) / (scenario.stages.length * (STAGE_WIDTH + STAGE_GAP))));
+  pan = { x: 15, y: 0 };
+  applyZoom();
+}
+
+const canvas = document.getElementById("canvas");
+canvas.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  const node = event.target.closest?.(".node-card");
+  drag = { x: event.clientX - pan.x, y: event.clientY - pan.y, startX: event.clientX, startY: event.clientY, moved: false, nodeId: node?.dataset.node, stageIndex: node ? Number(node.dataset.stage) : null };
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener("pointermove", (event) => {
+  if (!drag) return;
+  event.preventDefault();
+  if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 5) drag.moved = true;
+  if (!drag.moved) return;
+  pan = { x: event.clientX - drag.x, y: event.clientY - drag.y };
+  applyZoom();
+});
+canvas.addEventListener("pointerup", () => {
+  if (!drag) return;
+  const intent = drag;
+  drag = null;
+  if (!intent.moved && intent.nodeId) {
+    const scenario = currentScenario();
+    openNode(scenario.stages[intent.stageIndex], intent.nodeId, state.mode, intent.stageIndex);
+  }
+});
+canvas.addEventListener("pointercancel", () => { drag = null; });
+canvas.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  zoomDiagram(Math.exp(-Math.max(-70, Math.min(70, event.deltaY)) * 0.0018), event);
+}, { passive: false });
+
+function openNode(stage, id, mode, stageIndex) {
+  const node = stage.nodes.find((item) => item.id === id);
+  if (!node) return;
+  const scenario = currentScenario();
+  const progress = getProgress(scenario.id, stageIndex);
+  document.getElementById("drawerBody").innerHTML = `<span class="eyebrow">${esc(node.type)} · stage ${stageIndex + 1}</span><h2>${esc(node.title)}</h2><p>${esc(node.copy)}</p>${mode === "build" && stageIndex === state.stage ? `<button class="button primary" id="placeButton">${(progress.placed || []).includes(id) ? "Placed ✓" : "Place this component"}</button>` : ""}<h3>Why it matters</h3><p>${esc(stage.trade)}</p><h3>Ask yourself</h3><div class="trade">What requirement, failure mode, or user-visible behavior justifies this node?</div>`;
+  document.getElementById("drawer").classList.add("open");
+  if (mode === "build" && stageIndex === state.stage) document.getElementById("placeButton").onclick = () => {
+    const placed = new Set(progress.placed || []);
+    placed.add(id);
+    setProgress(scenario.id, stageIndex, { ...progress, placed: [...placed] });
+    render();
+    openNode(stage, id, mode, stageIndex);
+  };
+}
+
+function closeDrawer() {
+  document.getElementById("drawer").classList.remove("open");
+}
