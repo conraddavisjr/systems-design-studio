@@ -1,0 +1,1 @@
+function completeStage(){const s=currentScenario(),stage=s.stages[state.stage],p=getProgress(s.id,state.stage);const required=stage.nodes.map(n=>n.id),placed=p.placed||[];return required.every(id=>placed.includes(id))}
