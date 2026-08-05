@@ -1,7 +1,7 @@
 let svg, zoom = 1, pan = { x: 0, y: 0 }, drag = null;
-const STAGE_WIDTH = 1100;
+const STAGE_WIDTH = 920;
 const STAGE_GAP = 32;
-const NODE_X_SCALE = 0.76;
+const NODE_X_SCALE = 0.68;
 
 function esc(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -82,11 +82,19 @@ function renderScenario(scenario, activeStage, mode) {
       const source = boxes[from];
       const destination = boxes[to];
       if (!source || !destination) return;
-      const x1 = source.x + source.w;
-      const y1 = source.y + source.h / 2;
-      const x2 = destination.x;
-      const y2 = destination.y + destination.h / 2;
-      parts.push(`<path class="edge" d="M${x1} ${y1} C${x1 + 52} ${y1},${x2 - 52} ${y2},${x2} ${y2}"/>`);
+      if (destination.y > source.y + source.h * 0.6) {
+        const x1 = source.x + source.w / 2;
+        const y1 = source.y + source.h;
+        const x2 = destination.x + destination.w / 2;
+        const y2 = destination.y;
+        parts.push(`<path class="edge" d="M${x1} ${y1} C${x1} ${y1 + 46},${x2} ${y2 - 46},${x2} ${y2}"/>`);
+      } else {
+        const x1 = source.x + source.w;
+        const y1 = source.y + source.h / 2;
+        const x2 = destination.x;
+        const y2 = destination.y + destination.h / 2;
+        parts.push(`<path class="edge" d="M${x1} ${y1} C${x1 + 44} ${y1},${x2 - 44} ${y2},${x2} ${y2}"/>`);
+      }
     });
 
     Object.values(boxes).forEach((box) => {
@@ -134,6 +142,18 @@ function fitDiagram() {
   const scenario = currentScenario();
   zoom = Math.min(0.95, Math.max(0.32, (canvas.clientWidth - 30) / (scenario.stages.length * (STAGE_WIDTH + STAGE_GAP))));
   pan = { x: 15, y: 0 };
+  applyZoom();
+}
+
+function focusStage(index) {
+  canvas.scrollLeft = 0;
+  canvas.scrollTop = 0;
+  const stageHeight = 850;
+  zoom = Math.max(0.32, Math.min(1.15, Math.min((canvas.clientWidth - 72) / STAGE_WIDTH, (canvas.clientHeight - 54) / stageHeight)));
+  pan = {
+    x: canvas.clientWidth / 2 - (stageOffset(index) + STAGE_WIDTH / 2) * zoom,
+    y: canvas.clientHeight / 2 - (20 + stageHeight / 2) * zoom,
+  };
   applyZoom();
 }
 

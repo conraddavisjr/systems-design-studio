@@ -11,7 +11,19 @@
 
 /* Stages are narrower, so the next architecture decision is closer at hand. */
 .canvas svg {
-  width: 9200px;
+  width: 7700px;
+}
+
+.callout-copy,
+.diagram-label,
+.edge {
+  text-rendering: geometricPrecision;
+  shape-rendering: geometricPrecision;
+}
+
+.edge {
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 main {

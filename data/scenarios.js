@@ -28,12 +28,12 @@ const SCENARIOS=[
    {id:'deps',x:1055,y:155,w:210,h:100,title:'Inventory + payment',copy:'Parallel dependencies',type:'service'},
    {id:'orderdb',x:1055,y:390,w:210,h:100,title:'Order database',copy:'Durable order record',type:'database'}],edges:[['customer','gateway'],['gateway','lb'],['lb','cs'],['cs','deps'],['cs','orderdb']],bullets:['Use idempotency at the checkout boundary','Keep payment and inventory failures visible to the caller','Only return confirmation after the order is durable'],trade:'The request path should tell the interviewer where correctness lives.'},
   {short:'Store + scale',title:'Partition, replicate, and queue',eyebrow:'06 · Make growth and failure concrete',kind:'storage',nodes:[
-   {id:'cluster',x:70,y:170,w:290,h:210,title:'Order database cluster',copy:'Primary + replicas · transactional order state',type:'cluster'},
-   {id:'shard1',x:450,y:120,w:220,h:100,title:'Shard A',copy:'hash(order_id) · replicas',type:'shard'},
-   {id:'shard2',x:450,y:260,w:220,h:100,title:'Shard B',copy:'hash(order_id) · replicas',type:'shard'},
-   {id:'shard3',x:450,y:400,w:220,h:100,title:'Shard C',copy:'hash(order_id) · replicas',type:'shard'},
-   {id:'events',x:825,y:170,w:280,h:150,title:'Order event bus',copy:'Partition by order_id · at-least-once delivery',type:'queue'},
-   {id:'consumers',x:825,y:390,w:280,h:150,title:'Consumer groups',copy:'Fulfillment · notifications · analytics',type:'service'}],edges:[['cluster','shard1'],['cluster','shard2'],['cluster','shard3'],['cluster','events'],['events','consumers']],clusters:[{x:420,y:80,w:290,h:450,label:'Partitioned storage'}],bullets:['Partition orders by stable order_id; avoid a hot key such as product_id','Replicate the transactional store across failure domains','Use an event bus for work that does not belong in checkout'],trade:'The partition key is a scaling decision and a future migration problem—not a database footnote.'},
+   {id:'cluster',x:70,y:250,w:290,h:210,title:'Order database cluster',copy:'Primary + replicas · transactional order state',type:'cluster'},
+   {id:'shard1',x:450,y:200,w:220,h:100,title:'Shard A',copy:'hash(order_id) · replicas',type:'shard'},
+   {id:'shard2',x:450,y:340,w:220,h:100,title:'Shard B',copy:'hash(order_id) · replicas',type:'shard'},
+   {id:'shard3',x:450,y:480,w:220,h:100,title:'Shard C',copy:'hash(order_id) · replicas',type:'shard'},
+   {id:'events',x:825,y:250,w:280,h:150,title:'Order event bus',copy:'Partition by order_id · at-least-once delivery',type:'queue'},
+   {id:'consumers',x:825,y:470,w:280,h:150,title:'Consumer groups',copy:'Fulfillment · notifications · analytics',type:'service'}],edges:[['cluster','shard1'],['cluster','shard2'],['cluster','shard3'],['cluster','events'],['events','consumers']],clusters:[{x:420,y:160,w:290,h:450,label:'Partitioned storage'}],bullets:['Partition orders by stable order_id; avoid a hot key such as product_id','Replicate the transactional store across failure domains','Use an event bus for work that does not belong in checkout'],trade:'The partition key is a scaling decision and a future migration problem—not a database footnote.'},
   {short:'Failures',title:'Model failures and recovery',eyebrow:'07 · Assume the network lies',kind:'failure',nodes:[
    {id:'retry',x:70,y:190,w:270,h:170,title:'Retry safely',copy:'Timeout + exponential backoff + idempotency key',type:'warning'},
    {id:'paymentfail',x:450,y:190,w:270,h:170,title:'Payment failure',copy:'Do not create a paid order. Return a retryable status.',type:'warning'},
